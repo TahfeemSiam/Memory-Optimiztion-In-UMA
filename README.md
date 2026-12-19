@@ -10,10 +10,24 @@ This project benchmarks how TensorFlow input-pipeline scheduling shapes end-to-e
 - **Pipelined mode:** Parallelizes image decoding, bilinear resizing, and float32 normalization across worker threads (`num_parallel_calls=tf.data.AUTOTUNE`) while overlapping staging and execution via `prefetch(buffer_size=tf.data.AUTOTUNE)` to keep compute units busy.
 - **Runtime setup:** Detects available physical GPUs and enables dynamic memory growth so TensorFlow does not pre-allocate all VRAM upfront; if no GPU is detected, it falls back cleanly to CPU execution while reporting the active backend and TensorFlow version.
 
-## Project Structure
+## System Details
 
-- **Main benchmark script** — Houses CLI argument parsing, temporary synthetic PNG generation or local image-folder discovery (`.png`, `.jpg`, `.jpeg`, `.bmp`), the `tf.data` pipeline builder, model construction with fallback handling, a `@tf.function(reduce_retracing=True)` inference step with warmup and `.numpy()` synchronization, metric aggregation, and Matplotlib chart generation.
-- **`pipeline_evaluation.png`** — A three-panel comparison figure saved at 300 DPI showing initial elapsed wall-clock time (`ms`), average batch latency (`ms`), and sustained throughput (`img/s`) across both modes.
+This system doesn’t need any special Linux-type memory utilization tool like `libumsh` – it just uses TensorFlow, which allows us to have a cross-platform testing advantage and is able to simulate and optimize memory usage.
+
+- **Runtime & Device Setup:** The script looks to see if there’s a GPU and gets TF to grow its memory (renting out more space as required rather than locking up the whole room). If there isn’t one, then it defaults to the CPU. The quiet logs and args parsing mean that it doesn’t crash when used in a terminal or Google Colab.
+
+- **Data Sourcing & Temporary Storage:** The system can take an external image directory (`png`, `jpg`, `jpeg`, `bmp`) or make PNG images within a `TemporaryDirectory`. All data is then decoded (with `expand_animations=False`), bilinearly interpolated to a certain size, normalized to `float32` `[0,1]`, and then batched (with `drop_remainder=True`) to give a consistent tensor shape.
+
+- **Sequential vs. Pipelined Modes:** For **sequential**, the worker waits for the model to finish before moving onto the next batch (like cooking, plating, and then serving). For **pipelined**, the background workers will decode and buffer up the next batch (i.e., `AUTOTUNE` + `prefetch`) whilst the model works on the current one – mimicking what `libumsh` would do.
+
+- **Model Architecture:** Inference is done on a frozen `MobileNetV2` backbone (ImageNet weights + avg pooling) -> 10-class softmax. Should the weights not be available (restricted environment, etc.), an auto-fallback CNN (`Conv2D` with `strides=2` -> `GlobalAveragePooling2D` -> `Dense`) is used.
+
+- **Metrics & Visual Report:** Finally, the script prints out the total time taken, the average batch time, and images per sec. Also, it outputs a 3-paneled bar chart to allow for some quick visual comparisons.
+
+<p align="center">
+  <img src="workflow.png" alt="Three-panel benchmark comparison of sequential vs. pipelined TensorFlow input modes" width="800" />
+</p>
+
 
 ## Results
 <p align="center">
