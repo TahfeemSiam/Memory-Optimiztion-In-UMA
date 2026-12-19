@@ -15,6 +15,11 @@ This project benchmarks how TensorFlow input-pipeline scheduling shapes end-to-e
 - **Main benchmark script** — Houses CLI argument parsing, temporary synthetic PNG generation or local image-folder discovery (`.png`, `.jpg`, `.jpeg`, `.bmp`), the `tf.data` pipeline builder, model construction with fallback handling, a `@tf.function(reduce_retracing=True)` inference step with warmup and `.numpy()` synchronization, metric aggregation, and Matplotlib chart generation.
 - **`pipeline_evaluation.png`** — A three-panel comparison figure saved at 300 DPI showing initial elapsed wall-clock time (`ms`), average batch latency (`ms`), and sustained throughput (`img/s`) across both modes.
 
+## Results
+<p align="center">
+  <img src="pipeline_evaluation.png" alt="Three-panel benchmark comparison of sequential vs. pipelined TensorFlow input modes" width="800" />
+</p>
+
 ## Requirements
 
 - **Python 3.10+** — Required for modern type annotations and runtime compatibility.
